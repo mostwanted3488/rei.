@@ -108,7 +108,13 @@ if(REI_BUILD_PLUGIN)
 
     target_sources(rei PRIVATE
         Source/PluginProcessor.cpp
-        Source/PluginEditor.cpp)
+        Source/PluginEditor.cpp
+        Source/ReiView.cpp
+        Source/Overlay.cpp
+        Source/OverlayPlatform.cpp)
+    if(APPLE)
+        target_sources(rei PRIVATE Source/OverlayPlatform_mac.mm)
+    endif()
     target_include_directories(rei PRIVATE Source)
 
     target_compile_definitions(rei PUBLIC

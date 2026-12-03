@@ -8,7 +8,7 @@ export const inPlugin = !!J;
 export const HOST = {
   playing: false, hasTransport: false, bpm: 120, ppq: 0, t: 0, startT: 0,
   rms: 0, peak: 0, clip: 0, sr: 48000, fd: new Uint8Array(1024), frames: 0,
-  state: null, spr: null,
+  state: null, spr: null, cx: null, cy: null,
 };
 
 if (J) {
@@ -28,6 +28,7 @@ if (J) {
     }
     if (f.rms > 0.003) HOST.lastSig = now;
     HOST.t = now;
+    if (typeof f.cx === 'number') { HOST.cx = f.cx; HOST.cy = f.cy; }
     HOST.rms = +f.rms || 0; HOST.peak = +f.peak || 0; HOST.clip = f.clip | 0; HOST.sr = f.sr || 48000;
     if (f.fd) { const s = atob(f.fd), n = Math.min(s.length, HOST.fd.length); for (let i = 0; i < n; i++) HOST.fd[i] = s.charCodeAt(i); }
     HOST.frames++;
@@ -67,4 +68,10 @@ export function hostSave(state, spr) {
 export function hostBeats() {
   if (!HOST.playing) return 0;
   return HOST.ppq + Math.min(0.25, performance.now() / 1000 - HOST.t) * HOST.bpm / 60;
+}
+
+/** Overlay: tells the plug-in whether the cursor is over REI or the UI (else clicks go to the DAW). */
+export function hostHit(on) {
+  if (!J) return;
+  try { J.emitEvent('reiHit', { on: !!on }); } catch (e) {}
 }

@@ -38,6 +38,10 @@ canvas.layer{position:fixed;left:0;top:42px;width:100vw;height:calc(100vh - 42px
 #panel{position:fixed;z-index:20;right:18px;top:62px;width:360px;max-width:calc(100vw - 24px);max-height:calc(100vh - 80px);display:flex;flex-direction:column;
  background:var(--k);border:2px solid;border-color:#d9dce4 #4a4f5c #4a4f5c #d9dce4;box-shadow:0 0 0 1px #000,8px 8px 0 rgba(0,0,0,.45)}
 #panel[hidden]{display:none}
+/* overlay mode: REI alone on top of the DAW, no backdrop */
+html.ov,html.ov body{background:var(--key,transparent)!important}
+html.ov #daw,html.ov #tray{display:none}html.ov canvas.layer{top:0;height:100vh}
+html.ov #load{background:transparent;color:transparent}
 @font-face{font-family:VT323;src:url(VT323-Regular.ttf) format('truetype');font-display:swap}
 body.plug #pl{background:#101116;filter:none}body.plug #pl>*{display:none}
 body.plug #bPlay,body.plug #bStop,body.plug #iSrc,body.plug #bClip{display:none}
@@ -87,11 +91,12 @@ h3:first-child{margin-top:0}
 #menu button:hover{background:#2a2340;color:#fff}#menu hr{border:0;border-top:1px solid #2b2e3a;margin:3px 0}
 #menu .hd{padding:4px 10px;color:var(--lav);font-size:15px;border-bottom:1px solid #2b2e3a;margin-bottom:3px}
 #tray{position:fixed;z-index:15;right:14px;bottom:14px;height:34px;padding:0 12px;background:var(--k);border:2px solid;border-color:#d9dce4 #4a4f5c #4a4f5c #d9dce4;color:var(--lav);cursor:pointer;font-size:19px}
-#toast{position:fixed;z-index:16;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(11,11,16,.92);border:1px solid #4a4562;padding:8px 14px;color:var(--sil);font-size:17px;max-width:calc(100vw - 150px);text-align:center;transition:opacity .8s}
+#toast{pointer-events:none;position:fixed;z-index:16;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(11,11,16,.92);border:1px solid #4a4562;padding:8px 14px;color:var(--sil);font-size:17px;max-width:calc(100vw - 150px);text-align:center;transition:opacity .8s}
 #load{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0b0b10;color:var(--lav);font-size:26px}
 @media(max-width:600px){#top .r,#top .lg{display:none}#panel{left:12px;right:12px;width:auto}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
+<script>{const q=new URLSearchParams(location.search);if(q.get('overlay')==='1'){const d=document.documentElement;d.classList.add('ov');const k=q.get('key');d.style.setProperty('--key',k?'#'+k:'transparent');}}</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
@@ -140,18 +145,19 @@ h3:first-child{margin-top:0}
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createREI,ANIMS as A31,DANCES,FACE_CELLS} from './brain.js';
-import {inPlugin,HOST,hostInit,hostSave,hostBeats} from './host.js';
+import {inPlugin,HOST,hostInit,hostSave,hostBeats,hostHit} from './host.js';
 const ANIMS=[...A31,...DANCES.filter(d=>!A31.includes(d))];
 {
 const $=s=>document.querySelector(s);
+const OV=new URLSearchParams(location.search).get('overlay')==='1', TOP=OV?0:42;   // overlay: transparent window above the DAW
 if(inPlugin){document.body.classList.add('plug');$('#top .lg').innerHTML='<b>rei.</b> · synced to host';$('#top .r').textContent='click REI · drag to pick her up · right-click = menu';}
 await hostInit();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t, ss=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
-let W=innerWidth, H=innerHeight-42, now=performance.now()/1000;
+let W=innerWidth, H=innerHeight-TOP, now=performance.now()/1000;
 
 /* ================= SETTINGS ================= */
-const S={size:1,facing:.35,pitch:12,camYaw:0,animSpeed:1,sens:1,beatSync:true,danceInt:.7,personality:'calm',autonomous:true,mouse:true,
+const S={size:1,facing:.35,pitch:12,camYaw:0,animSpeed:1,sens:1,danceInt:.7,personality:'calm',autonomous:true,mouse:true,
  sleepTimer:40,autoMode:true,retro:false,poseFps:60,texFilter:'linear',onTop:true,clickThrough:true,fpsLimit:60,quality:'medium',spectrum:false,spEdit:false,freePlace:true,clickMove:true};
 const SPR={x:0,y:.5,w:1,h:.5};try{Object.assign(SPR,JSON.parse((inPlugin&&HOST.spr)||localStorage.getItem('rei.spr')||'{}'))}catch(e){}
 function saveSPR(){const j=JSON.stringify(SPR);try{localStorage.setItem('rei.spr',j)}catch(e){}hostSave(undefined,j);}
@@ -342,15 +348,16 @@ const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0
 function s2w(x,y,out){v2.set(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(v2,cam);ray.ray.intersectPlane(plane,out);return out;}
 function w2s(v){const p=v.clone().project(cam);return{x:(p.x+1)/2*W,y:(1-p.y)/2*H};}
 function hitREI(x,y){v2.set(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(v2,cam);return ray.intersectObject(root,true).some(h=>!h.object.userData.noHit);}
-const evXY=e=>({x:e.clientX,y:e.clientY-42});
+const evXY=e=>({x:e.clientX,y:e.clientY-TOP});
 glC.addEventListener('pointerdown',e=>{if(e.button!==0)return;hideMenu();const{x,y}=evXY(e);
   if(S.mouse&&!hitREI(x,y)){if(S.clickMove&&!drag.active&&!phys.air){rei.goTo(x);FX.push({k:'m',x:clamp(x,60,W-60),life:1.6,max:1.6});}return;}
   if(!S.mouse)return;
   drag.down=true;drag.sx=x;drag.sy=y;drag.ox=x-pos.x;drag.oy=y-pos.y;drag.lx=x;drag.ly=y;glC.setPointerCapture(e.pointerId);});
-glC.addEventListener('pointermove',e=>{const{x,y}=evXY(e);const tt=performance.now()/1000,dd=Math.hypot(x-mouse.x,y-mouse.y);mouse.speed=lerp(mouse.speed,dd/Math.max(.008,tt-mouse.lt),.5);mouse.lt=tt;mouse.x=x;mouse.y=y;mouse.moved=now;
+function onMove(x,y){const tt=performance.now()/1000,dd=Math.hypot(x-mouse.x,y-mouse.y);mouse.speed=lerp(mouse.speed,dd/Math.max(.008,tt-mouse.lt),.5);mouse.lt=tt;mouse.x=x;mouse.y=y;mouse.moved=now;
   if(drag.down){if(!drag.active&&Math.hypot(x-drag.sx,y-drag.sy)>6){drag.active=true;phys.air=false;rei.walkTo=null;}
     drag.vx=lerp(drag.vx,(x-drag.lx)*60,.3);drag.vy=lerp(drag.vy,(y-drag.ly)*60,.3);drag.lx=x;drag.ly=y;drag.px=x;drag.py=y;}
-  mouse.hover=S.mouse&&hitREI(x,y);glC.style.cursor=drag.active?'grabbing':(mouse.hover?'grab':'default');});
+  mouse.hover=S.mouse&&hitREI(x,y);glC.style.cursor=drag.active?'grabbing':(mouse.hover?'grab':'default');}
+glC.addEventListener('pointermove',e=>{const{x,y}=evXY(e);onMove(x,y);});
 glC.addEventListener('pointerup',e=>{if(!drag.down)return;drag.down=false;
   if(drag.active){drag.active=false;
     const sg=S.spectrum?spGround(pos.x):null;
@@ -364,7 +371,7 @@ function groundAt(x){
   if(B.onSpec&&sg!==null)return sg;
   if(S.freePlace&&B.floorY!=null)return B.floorY;
   if(sg!==null)return sg;
-  return H*.86;}
+  return OV?H-3:H*.86;}
 function physics(dt){
   if(drag.active){pos.x=drag.px-drag.ox;pos.y=drag.py-drag.oy;B.tilt=lerp(B.tilt,clamp(-drag.vx*.0012,-.45,.45),.15);return;}
   B.tilt*=Math.pow(.02,dt);
@@ -395,12 +402,12 @@ function drawRows(g,r0,r1,t){const n=SP.cols,A_=AMP();
   for(let r=r0;r<=r1;r++){const pr=.4+.6*r/(SP.rows-1),y0=rowY(r),rf=rowF(r),sz=pr<.6?1:pr<.85?2:3;g.fillStyle=`rgba(236,234,240,${(.2+.7*pr).toFixed(2)})`;
     for(let c=0;c<n;c++){const hh=(SP.h[(c+r*2)%n]*.35+SP.h[c]*.65)*rf+.03*Math.sin(c*.12+r*.6+t*.7);g.fillRect(Math.round(colX(c)+(r%2)*3),Math.round(y0-hh*A_),sz,sz);}}}
 function drawSpectrumBack(t){sx.clearRect(0,0,W,H);
-  if(!S.spectrum){if(S.freePlace&&B.floorY!=null)return;const y=H*.86;sx.fillStyle='rgba(185,162,240,.08)';sx.fillRect(0,y,W,H-y);sx.fillStyle='rgba(185,162,240,.6)';for(let x=0;x<W;x+=8)sx.fillRect(x,y,4,2);
+  if(!S.spectrum){if(OV||(S.freePlace&&B.floorY!=null))return;const y=H*.86;sx.fillStyle='rgba(185,162,240,.08)';sx.fillRect(0,y,W,H-y);sx.fillStyle='rgba(185,162,240,.6)';for(let x=0;x<W;x+=8)sx.fillRect(x,y,4,2);
     sx.fillStyle='rgba(185,162,240,.7)';sx.font='16px VT323, monospace';sx.fillText('DEFINED ZONE · bottom edge',12,y+20);return;}
   drawRows(sx,0,SP.rG,t);}
 
 const spBox=$('#spBox');
-function placeBox(){spBox.hidden=!(S.spEdit&&S.spectrum);Object.assign(spBox.style,{left:SPR.x*W+'px',top:(42+SPR.y*H)+'px',width:SPR.w*W+'px',height:SPR.h*H+'px'});}
+function placeBox(){spBox.hidden=!(S.spEdit&&S.spectrum);Object.assign(spBox.style,{left:SPR.x*W+'px',top:(TOP+SPR.y*H)+'px',width:SPR.w*W+'px',height:SPR.h*H+'px'});}
 {let bd=null;
  spBox.addEventListener('pointerdown',e=>{e.preventDefault();bd={rz:e.target.classList.contains('rz'),x:e.clientX,y:e.clientY,s:{...SPR}};spBox.setPointerCapture(e.pointerId);});
  spBox.addEventListener('pointermove',e=>{if(!bd)return;const dx=(e.clientX-bd.x)/W,dy=(e.clientY-bd.y)/H;
@@ -439,9 +446,9 @@ function drawFX(dt,t){
 }
 
 /* ================= RESIZE / RENDER SETTINGS ================= */
-function resize(){W=innerWidth;H=innerHeight-42;
+function resize(){W=innerWidth;H=innerHeight-TOP;
   const px={low:4,medium:3,high:2}[S.quality];
-  renderer.setPixelRatio(S.retro?1/px:Math.min(devicePixelRatio,2)*(S.quality==='low'?.6:1));renderer.setSize(W,H,false);
+  renderer.setPixelRatio(S.retro?1/px:Math.min(devicePixelRatio,OV?1.5:2)*(S.quality==='low'?.6:1));renderer.setSize(W,H,false);
   snapU.value.set(S.retro?W/px/4:0,S.retro?H/px/4:0);
   const ppu=84*S.size,hw=W/2/ppu,hh=H/2/ppu;Object.assign(cam,{left:-hw,right:hw,top:hh,bottom:-hh});cam.updateProjectionMatrix();
   updateCam();
@@ -464,7 +471,16 @@ let last=performance.now()/1000,uiT=0;
 // plug-in: transport + spectrum come from the host (the C++ side), not from WebAudio
 let lastBpm=0;function syncHost(){if(!inPlugin)return;A.playing=HOST.playing;A.bpm=Math.round(HOST.bpm*10)/10;fd=HOST.fd;binHz=HOST.sr/2048;
   if(A.bpm!==lastBpm){lastBpm=A.bpm;$('#iBpm').value=A.bpm;}$('#bPlay').classList.toggle('on',A.playing);}
-function frame(){requestAnimationFrame(frame);const tn=performance.now()/1000;let dt=tn-last;syncHost();
+let ovCx=null,ovCy=null,hitT=0,lastHit=null;
+function overlayMouse(){if(!OV||!inPlugin||HOST.cx==null)return;const cx=HOST.cx,cy=HOST.cy;
+  if(!drag.down&&(cx!==ovCx||cy!==ovCy)){ovCx=cx;ovCy=cy;onMove(cx,cy-TOP);}
+  if(now-hitT<.04)return;hitT=now;
+  let on=drag.down;
+  if(!on&&cx>=0&&cy>=0&&cx<innerWidth&&cy<innerHeight){const el=document.elementFromPoint(cx,cy);
+    on=!!el&&el!==glC&&el!==document.body&&el!==document.documentElement&&!(el.classList&&el.classList.contains('layer'));
+    if(!on)on=hitREI(cx,cy-TOP);}
+  if(on!==lastHit){lastHit=on;hostHit(on);}}
+function frame(){requestAnimationFrame(frame);const tn=performance.now()/1000;let dt=tn-last;syncHost();overlayMouse();
   if(S.fpsLimit<60&&dt<1/S.fpsLimit-.002)return;last=tn;now=tn;dt=Math.min(dt,.05);
   updSpectrum(now);physics(dt);
   // what REI perceives this frame
@@ -495,13 +511,13 @@ function frame(){requestAnimationFrame(frame);const tn=performance.now()/1000;le
 const CTL=[
  ['size','Character Size','range',.5,2,.05,v=>v.toFixed(2)],['pos','Position','pos'],['facing','Rotation','range',-3.14,3.14,.01,v=>Math.round(v*57.3)+'°'],
  ['pitch','Camera Tilt','range',-15,70,1,v=>v+'°'],['sens','Audio Sensitivity','range',.3,2,.05,v=>v.toFixed(2)],
- ['autoMode','Autonomous Mode','toggle'],['beatSync','Beat Sync','toggle'],['danceInt','Dance Intensity','range',0,1,.05,v=>Math.round(v*100)+'%'],['personality','Personality','select',['calm','shy','hyper']],
+ ['autoMode','Autonomous Mode','toggle'],['danceInt','Dance Intensity','range',0,1,.05,v=>Math.round(v*100)+'%'],['personality','Personality','select',['calm','shy','hyper']],
  ['autonomous','Wander','toggle'],['mouse','Mouse Interaction','toggle'],['sleepTimer','Sleep Timer','range',15,180,5,v=>v+'s'],
  ['onTop','Always On Top','native'],['clickThrough','Click Through','native'],['fpsLimit','FPS Limit','select',['60','30','24']],
  ['spectrum','Particle Spectrum','toggle'],['spEdit','Move Spectrum','toggle'],['freePlace','Free Placement','toggle'],['clickMove','Click to Move','toggle']];
 const RESIZE=new Set(['size','retro','quality']);
 // ---- persistence: settings + where REI lives are restored at the next session
-const SAVE_KEYS=['clickMove','size','facing','pitch','sens','autoMode','beatSync','danceInt','personality','autonomous','mouse','sleepTimer','fpsLimit','spectrum','freePlace'];
+const SAVE_KEYS=['clickMove','size','facing','pitch','sens','autoMode','danceInt','personality','autonomous','mouse','sleepTimer','fpsLimit','spectrum','freePlace'];
 let lastSaved='',resetting=false;
 function saveState(){if(resetting)return;try{const o={s:{},place:{x:pos.x/W,floorY:B.floorY!=null?B.floorY/H:null,onSpec:!!B.onSpec}};for(const k of SAVE_KEYS)o.s[k]=S[k];const j=JSON.stringify(o);
   try{localStorage.setItem('rei.state',j)}catch(e){}if(j!==lastSaved){lastSaved=j;hostSave(j);}}catch(e){}}
@@ -574,7 +590,7 @@ pos.x=W*.5;pos.y=groundAt(pos.x);
 if(savedPlace){pos.x=clamp(savedPlace.x*W,50,W-50);if(S.freePlace&&savedPlace.floorY!=null){B.floorY=savedPlace.floorY*H;}B.onSpec=!!savedPlace.onSpec&&S.spectrum;pos.y=groundAt(pos.x);}
 setInterval(saveState,3000);addEventListener('beforeunload',saveState);
 rei.update(1/60,{now:performance.now()/1000,W,posX:pos.x,playing:false,mouse:null});rei.play('wave');
-$('#load').remove();toast(inPlugin?'Press play in your DAW — REI puts her headphones on · right-click for the menu':'▶ at the top starts the music — REI wakes up and puts her headphones on · right-click for the menu');
+$('#load').remove();toast(OV?'Drag REI anywhere on your screen · right-click her for the menu':inPlugin?'Press play in your DAW — REI puts her headphones on · right-click for the menu':'▶ at the top starts the music — REI wakes up and puts her headphones on · right-click for the menu');
 if(inPlugin)HOST.log('page ready · '+gltf.scene.children.length+' root nodes · '+(renderer.capabilities?.maxTextureSize||'?')+' max tex');
 frame();
 }

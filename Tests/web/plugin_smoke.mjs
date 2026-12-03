@@ -49,7 +49,7 @@ function el(tag = 'div') {
     setAttribute() {}, getContext() { return ctx2d; }, click() { this.onclick && this.onclick({ target: this }); }, get firstChild() { return this.querySelector('__first'); }, _kids: kids };
   return e;
 }
-const document = { body: el('body'), querySelector: s => bySel[s] || (bySel[s] = el()), querySelectorAll: () => [], createElement: t => { const e = el(t); created.push(e); return e; }, _h: {}, addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); } };
+const document = { body: el('body'), documentElement: el('html'), elementFromPoint: () => bySel['#gl'] || null, querySelector: s => bySel[s] || (bySel[s] = el()), querySelectorAll: () => [], createElement: t => { const e = el(t); created.push(e); return e; }, _h: {}, addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); } };
 const store = {}; const localStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 // ---------------- fake WebAudio ----------------
 const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
@@ -61,7 +61,7 @@ class AudioContext { constructor() { this.sampleRate = 48000; this.destination =
   createGain() { return node(); } createAnalyser() { return node(); } createOscillator() { return node(); } createBiquadFilter() { return node(); } createBufferSource() { return node(); }
   createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } }
 Object.assign(globalThis, { THREE_STUB: THREE, GLTF_STUB: GLTFLoader, document, localStorage, window: globalThis, innerWidth: 1400, innerHeight: 900, devicePixelRatio: 1, AudioContext,
-  location: { reload() {} }, requestAnimationFrame: f => { rafCb = f; }, setInterval: (f, ms) => { intervals.push(f); return intervals.length; }, clearInterval() {},
+  location: { reload() {}, search: process.env.REI_SEARCH || '' }, requestAnimationFrame: f => { rafCb = f; }, setInterval: (f, ms) => { intervals.push(f); return intervals.length; }, clearInterval() {},
   fetch: async (u) => ({ json: async () => JSON.parse(fs.readFileSync(new URL(u, ROOT))) }) });
 const _h = {}; globalThis.addEventListener = (t, f) => { (_h[t] = _h[t] || []).push(f); };
 Object.defineProperty(globalThis, 'performance', { value: { now: () => clock * 1000 }, configurable: true });
@@ -97,11 +97,12 @@ const run = (sec, label) => { for (let i = 0; i < sec * 30; i++) { clock += 1 / 
 const seen = new Set(), track = (sec, label) => { for (let i = 0; i < sec; i++) { run(1, label); if (D.out) seen.add(D.out.state); } };
 const fire = (target, type, ev) => (target._h[type] || []).forEach(f => f(Object.assign({ button: 0, clientX: 600, clientY: 500, pointerId: 1, preventDefault() {}, target: target.closest ? target : el() }, ev)));
 const report = []; const T0 = Date.now(); const ok = (name, cond, extra = '') => { const l = `${cond ? 'OK  ' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`; report.push(l); console.error(((Date.now() - T0) / 1000).toFixed(1) + 's', l); };
+const OVL = /overlay=1/.test(process.env.REI_SEARCH || '');
 // plug-in frames: the C++ side sends transport + read-only analysis every frame
 let H = { hasTransport: true, playing: false, bpm: 140, ppq: 0, rms: 0, peak: 0, clip: 0, sr: 48000, fd: '' };
 const fdB64 = lvl => { let s = ''; for (let i = 0; i < 1024; i++) s += String.fromCharCode(Math.max(0, Math.min(255, Math.round(lvl * (220 - i * .2) + 20 * Math.sin(clock * 9 + i))))); return btoa(s); };
 const prun = (sec, label) => { for (let i = 0; i < sec * 30; i++) { if (H.playing) H.ppq += H.bpm / 60 / 30; const lvl = H.playing ? .8 + .2 * Math.sin(clock * 6) : 0;
-  hostFrame({ ...H, rms: H.playing ? .25 * lvl : 0, peak: H.playing ? .6 : 0, fd: fdB64(lvl) }); run(1 / 30, label); } };
+  hostFrame({ ...H, ...(OVL ? { cx: 500 + 300 * Math.sin(clock * .7), cy: 600 } : {}), rms: H.playing ? .25 * lvl : 0, peak: H.playing ? .6 : 0, fd: fdB64(lvl) }); run(1 / 30, label); } };
 const ptrack = (sec, label) => { for (let i = 0; i < sec; i++) { prun(1, label); if (D.out) seen.add(D.out.state); } };
 ok('plug-in mode detected (body.plug)', document.body.classList.contains('plug'));
 ok('asked the plug-in for its saved state', sent.some(e => e[0] === 'reiHello'));
@@ -118,4 +119,5 @@ ok('menu has no Transport entry in the plug-in', !/Transport/.test(menu.innerHTM
 intervals.forEach(f => f()); ok('settings saved into the plug-in state', !!hostSaved.state && JSON.parse(hostSaved.state).s.size === 1, hostSaved.state.slice(0, 60) + '…');
 D.S.size = 1.3; intervals.forEach(f => f()); ok('changed setting re-saved', JSON.parse(hostSaved.state).s.size === 1.3);
 const nH = (globalThis.__wh = 0); prun(5, 'tail'); ok('no runtime errors', !errors.length, errors.slice(0, 3).join(' | '));
+if (OVL) ok('overlay: hit state sent to the plug-in (click-through control)', sent.some(e => e[0] === 'reiHit'), sent.filter(e => e[0] === 'reiHit').map(e => e[1].on).join(','));
 console.log(report.join('\n')); process.exit(report.some(l => l.startsWith('FAIL')) ? 1 : 0);

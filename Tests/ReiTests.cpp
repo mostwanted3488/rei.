@@ -128,12 +128,12 @@ int main()
 
     // state round-trip
     ReiProcessor::UiState s;
-    s.state = "{\"s\":{\"size\":1.3},\"place\":{\"x\":0.4}}"; s.spr = "{\"x\":0.1}"; s.width = 1111; s.height = 777;
+    s.state = "{\"s\":{\"size\":1.3},\"place\":{\"x\":0.4}}"; s.spr = "{\"x\":0.1}"; s.width = 1111; s.height = 777; s.overlay = false; s.onTop = false;
     p.setUiState (s);
     juce::MemoryBlock mb; p.getStateInformation (mb);
     ReiProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
     const auto t = q.getUiState();
-    check (t.state == s.state && t.spr == s.spr && t.width == 1111 && t.height == 777, "state save / restore", juce::String ((int) mb.getSize()) + " bytes");
+    check (t.state == s.state && t.spr == s.spr && t.width == 1111 && t.height == 777 && ! t.overlay && ! t.onTop, "state save / restore", juce::String ((int) mb.getSize()) + " bytes");
 
     std::printf ("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL TESTS PASSED", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;

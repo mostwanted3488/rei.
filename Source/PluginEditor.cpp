@@ -1,87 +1,64 @@
 #include "PluginEditor.h"
-#include "ReiWeb.h"
+#include "Overlay.h"
 
 namespace
 {
-    const char* mimeFor (const juce::String& name)
+    const juce::Colour kBg { 0xff101116 }, kLav { 0xffb9a2f0 }, kSil { 0xffc3c7d1 }, kDim { 0xff7d8396 };
+
+    void style (juce::TextButton& b)
     {
-        if (name.endsWithIgnoreCase (".html")) return "text/html";
-        if (name.endsWithIgnoreCase (".js"))   return "text/javascript";
-        if (name.endsWithIgnoreCase (".json")) return "application/json";
-        if (name.endsWithIgnoreCase (".png"))  return "image/png";
-        if (name.endsWithIgnoreCase (".ttf"))  return "font/ttf";
-        return "application/octet-stream";
+        b.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff16181d));
+        b.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff2a2340));
+        b.setColour (juce::TextButton::textColourOffId, kSil);
+        b.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+        b.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff3b3f4a));
     }
 
-    /** Every bundled file is looked up by its file name (they are all unique):
-        "/" -> index.html, "/lib/addons/loaders/GLTFLoader.js" -> GLTFLoader.js, ... */
-    std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url)
-    {
-        auto path = url.upToFirstOccurrenceOf ("?", false, false).upToFirstOccurrenceOf ("#", false, false);
-        auto name = path.fromLastOccurrenceOf ("/", false, false);
-        if (name.isEmpty())
-            name = "index.html";
-
-        for (int i = 0; i < ReiWeb::namedResourceListSize; ++i)
-        {
-            if (name == juce::String (ReiWeb::getNamedResourceOriginalFilename (ReiWeb::namedResourceList[i])))
-            {
-                int size = 0;
-                if (auto* data = ReiWeb::getNamedResource (ReiWeb::namedResourceList[i], size))
-                {
-                    std::vector<std::byte> bytes ((size_t) size);
-                    std::memcpy (bytes.data(), data, (size_t) size);
-                    return juce::WebBrowserComponent::Resource { std::move (bytes), mimeFor (name) };
-                }
-            }
-        }
-        return std::nullopt;
-    }
-
-    juce::var makeObject (std::initializer_list<std::pair<const char*, juce::var>> props)
-    {
-        auto* o = new juce::DynamicObject();
-        for (auto& p : props)
-            o->setProperty (p.first, p.second);
-        return juce::var (o);
-    }
-}
-
-juce::WebBrowserComponent::Options ReiEditor::makeOptions()
-{
-    using Options = juce::WebBrowserComponent::Options;
-
-    const auto dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                             .getChildFile ("BUYORBEALOSER").getChildFile ("rei").getChildFile ("webview");
-
-    return Options{}
-        .withBackend (Options::Backend::webview2)
-        .withWinWebView2Options (Options::WinWebView2{}
-                                     .withUserDataFolder (dataDir)
-                                     .withBackgroundColour (juce::Colour (0xff101116))
-                                     .withStatusBarDisabled())
-        .withNativeIntegrationEnabled()
-        .withKeepPageLoadedWhenBrowserIsHidden()
-        .withResourceProvider ([] (const juce::String& url) { return getResource (url); })
-        .withEventListener ("reiHello", [this] (const juce::var&) { sendInit(); })
-        .withEventListener ("reiSave",  [this] (const juce::var& v) { onSave (v); })
-        .withEventListener ("reiLog",   [] (const juce::var& v) { log ("page: " + v.getProperty ("msg", {}).toString()); });
+    constexpr int kPanelW = 460, kPanelH = 250;
 }
 
 ReiEditor::ReiEditor (ReiProcessor& p)
-    : AudioProcessorEditor (p), processor (p), web (makeOptions())
+    : AudioProcessorEditor (p), processor (p)
 {
-    addAndMakeVisible (web);
+    for (auto* b : { &modeButton, &topButton, &bringButton })
+    {
+        style (*b);
+        addAndMakeVisible (*b);
+    }
+
+    modeButton.onClick = [this] { setOverlay (! processor.getUiState().overlay); };
+    topButton.onClick = [this]
+    {
+        auto ui = processor.getUiState();
+        ui.onTop = ! ui.onTop;
+        processor.setUiState (ui);
+        if (auto* o = dynamic_cast<OverlayWindow*> (processor.overlayWindow.get()))
+            o->setOnTop (ui.onTop);
+        refresh();
+    };
+    bringButton.onClick = [this]
+    {
+        if (auto* o = dynamic_cast<OverlayWindow*> (processor.overlayWindow.get()))
+            o->moveToScreenArea (screenAreaHere());
+    };
+
+    setResizable (true, true);
+    setResizeLimits (420, 240, 4000, 3000);
 
     const auto ui = processor.getUiState();
-    setResizable (true, true);
-    setResizeLimits (420, 320, 4000, 3000);
-    setSize (ui.width, ui.height);
+    if (ui.overlay)
+    {
+        setSize (kPanelW, kPanelH);
+    }
+    else
+    {
+        windowView = std::make_unique<ReiView> (processor, ReiView::Mode::window, kBg);
+        addAndMakeVisible (*windowView);
+        setSize (ui.width, ui.height);
+    }
 
-    web.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
-    log ("editor opened, web view loading " + juce::WebBrowserComponent::getResourceProviderRoot());
-
-    startTimerHz (60);
+    refresh();
+    startTimerHz (5);
 }
 
 ReiEditor::~ReiEditor()
@@ -89,58 +66,129 @@ ReiEditor::~ReiEditor()
     stopTimer();
 }
 
-void ReiEditor::paint (juce::Graphics& g)
+juce::Rectangle<int> ReiEditor::screenAreaHere() const
 {
-    g.fillAll (juce::Colour (0xff101116));
-}
-
-void ReiEditor::resized()
-{
-    web.setBounds (getLocalBounds());
-
-    auto ui = processor.getUiState();
-    ui.width = getWidth();
-    ui.height = getHeight();
-    processor.setUiState (ui);
-}
-
-void ReiEditor::sendInit()
-{
-    const auto ui = processor.getUiState();
-    web.emitEventIfBrowserIsVisible ("reiInit", makeObject ({ { "state", ui.state }, { "spr", ui.spr } }));
-}
-
-void ReiEditor::onSave (const juce::var& v)
-{
-    auto ui = processor.getUiState();
-    ui.state = v.getProperty ("state", {}).toString();
-    ui.spr = v.getProperty ("spr", {}).toString();
-    processor.setUiState (ui);
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    if (isShowing())
+        if (auto* d = displays.getDisplayForRect (getScreenBounds()))
+            return d->userArea;
+    if (auto* d = displays.getPrimaryDisplay())
+        return d->userArea;
+    return { 0, 0, 1280, 720 };
 }
 
 void ReiEditor::timerCallback()
 {
-    analyser.analyse (processor.tap, result);
-
-    const auto& t = processor.transport;
-    web.emitEventIfBrowserIsVisible ("reiFrame", makeObject ({
-        { "hasTransport", t.hasTransport.load() },
-        { "playing", t.playing.load() },
-        { "bpm", t.bpm.load() },
-        { "ppq", t.ppq.load() },
-        { "rms", result.rms },
-        { "peak", result.peak },
-        { "clip", (int) result.clip },
-        { "sr", processor.tap.getSampleRate() },
-        { "fd", juce::Base64::toBase64 (result.bytes.data(), result.bytes.size()) } }));
+    // the overlay is created once the plug-in window is really on screen (never while a host
+    // only scans or instantiates the plug-in)
+    if (! started && isShowing())
+    {
+        started = true;
+        if (processor.getUiState().overlay)
+            setOverlay (true);
+    }
 }
 
-void ReiEditor::log (const juce::String& msg)
+void ReiEditor::setOverlay (bool on)
 {
-    // A small log next to the web view data, handy when testing inside a DAW.
-    static const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("rei-log.txt");
-    if (file.getSize() > 256 * 1024)
-        file.deleteFile();
-    file.appendText (juce::Time::getCurrentTime().toString (true, true) + "  " + msg + "\n");
-    juce::Logger::writeToLog ("rei. " + msg);
+    auto ui = processor.getUiState();
+
+    if (on)
+    {
+        windowView.reset();   // only one REI at a time
+        if (processor.overlayWindow == nullptr)
+            processor.overlayWindow = std::make_unique<OverlayWindow> (processor, screenAreaHere(), ui.onTop);
+        if (! ui.overlay)
+        {
+            ui.width = getWidth();
+            ui.height = getHeight();
+        }
+        ui.overlay = true;
+        processor.setUiState (ui);
+        setSize (kPanelW, kPanelH);
+    }
+    else
+    {
+        processor.overlayWindow.reset();
+        ui.overlay = false;
+        processor.setUiState (ui);
+        windowView = std::make_unique<ReiView> (processor, ReiView::Mode::window, kBg);
+        addAndMakeVisible (*windowView);
+        setSize (ui.width, ui.height);
+    }
+
+    refresh();
+}
+
+void ReiEditor::refresh()
+{
+    const auto ui = processor.getUiState();
+    modeButton.setButtonText (ui.overlay ? "Show REI in this window" : "Put REI on screen");
+    topButton.setButtonText (juce::String ("Always on top: ") + (ui.onTop ? "ON" : "OFF"));
+    topButton.setToggleState (ui.onTop, juce::dontSendNotification);
+    topButton.setVisible (ui.overlay);
+    bringButton.setButtonText ("Bring REI to this screen");
+    bringButton.setVisible (ui.overlay);
+    resized();
+    repaint();
+}
+
+void ReiEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (kBg);
+    const auto ui = processor.getUiState();
+
+    if (ui.overlay)
+    {
+        auto r = getLocalBounds().reduced (22, 18);
+        g.setColour (kLav);
+        g.setFont (juce::FontOptions (30.0f, juce::Font::bold));
+        g.drawText ("rei.", r.removeFromTop (38), juce::Justification::left);
+        g.setColour (kSil);
+        g.setFont (juce::FontOptions (15.0f));
+        g.drawFittedText ("REI is on your screen. Drag her anywhere and drop her on your DAW.\n"
+                          "Right-click her for the menu and her settings.\n"
+                          "Closing this window keeps her there.",
+                          r.removeFromTop (70), juce::Justification::topLeft, 4);
+        g.setColour (kDim);
+        g.setFont (juce::FontOptions (12.0f));
+        g.drawText ("@buyorbealoser", getLocalBounds().reduced (12, 8), juce::Justification::bottomRight);
+    }
+    else
+    {
+        g.setColour (juce::Colour (0xff22252c));
+        g.fillRect (getLocalBounds().removeFromTop (kBar));
+    }
+}
+
+void ReiEditor::resized()
+{
+    const auto ui = processor.getUiState();
+
+    if (ui.overlay)
+    {
+        auto r = getLocalBounds().reduced (22, 18);
+        r.removeFromTop (38 + 70 + 6);
+        auto row = r.removeFromTop (32);
+        topButton.setBounds (row.removeFromLeft (190));
+        row.removeFromLeft (10);
+        bringButton.setBounds (row.removeFromLeft (200));
+        r.removeFromTop (10);
+        modeButton.setBounds (r.removeFromTop (32).removeFromLeft (220));
+    }
+    else
+    {
+        auto bar = getLocalBounds().removeFromTop (kBar).reduced (6, 4);
+        modeButton.setBounds (bar.removeFromRight (190));
+        if (windowView != nullptr)
+            windowView->setBounds (getLocalBounds().withTrimmedTop (kBar));
+
+        auto s = processor.getUiState();
+        if (! s.overlay && getWidth() > 0)
+        {
+            s.width = getWidth();
+            s.height = getHeight();
+            processor.setUiState (s);
+        }
+    }
 }

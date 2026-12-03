@@ -35,6 +35,7 @@ jobs:
         run: |
           node Tests/web/page_smoke.mjs 2>/dev/null
           node Tests/web/plugin_smoke.mjs 2>/dev/null
+          REI_SEARCH='?overlay=1&key=010002' node Tests/web/plugin_smoke.mjs 2>/dev/null
 
   build:
     strategy:
@@ -123,37 +124,66 @@ jobs:
           fi
           "$PV" --strictness-level 5 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate build/rei_artefacts/Release/VST3/rei.vst3
 
-      - name: Standalone on the Windows desktop + screenshot
+      - name: Overlay on the Windows desktop (two techniques) + screenshots + click-through probe
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $p = Start-Process build/rei_artefacts/Release/Standalone/rei.exe -PassThru
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          foreach ($t in 1, 2) {
-            Start-Sleep -Seconds 15
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class W {
+            [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
+            [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
+            [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+          }
+          "@
+          $fail = $false
+          foreach ($tech in "colorkey", "dwm") {
+            $env:REI_OVERLAY_TECH = $tech
+            Remove-Item (Join-Path $env:TEMP "rei-log.txt") -ErrorAction SilentlyContinue
+            $p = Start-Process build/rei_artefacts/Release/Standalone/rei.exe -PassThru
+            Start-Sleep -Seconds 25
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            $bmp.Save("standalone-$t.png")
+            $bmp.Save("overlay-$tech.png")
             $small = New-Object System.Drawing.Bitmap $bmp, 960, ([int](960 * $b.Height / $b.Width))
             $ms = New-Object System.IO.MemoryStream
             $small.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
             $b64 = [Convert]::ToBase64String($ms.ToArray())
-            for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Output ("IMG$t " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Output ("IMG-$tech " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+            # who gets a click at the top-left of the screen (empty area of the overlay)?
+            foreach ($pt in @(@(60, 60), @(300, 200))) {
+              $q = New-Object W+P; $q.X = $pt[0]; $q.Y = $pt[1]
+              $h = [W]::GetAncestor([W]::WindowFromPoint($q), 2); $owner = 0
+              [void][W]::GetWindowThreadProcessId($h, [ref]$owner)
+              Write-Output ("PROBE $tech ($($pt[0]),$($pt[1])) -> pid $owner, rei pid $($p.Id), click-through: " + ($owner -ne $p.Id))
+            }
+            $alive = -not $p.HasExited
+            Write-Output "TECH $tech still running: $alive"
+            Get-Content (Join-Path $env:TEMP "rei-log.txt") -ErrorAction SilentlyContinue
+            if ($alive) { Stop-Process $p -Force; Start-Sleep -Seconds 3 } else { $fail = $true }
           }
-          $alive = -not $p.HasExited
-          Write-Output "standalone still running after 30 s: $alive"
-          if ($alive) { Stop-Process $p -Force }
-          $log = Join-Path $env:TEMP "rei-log.txt"
-          if (Test-Path $log) { Get-Content $log } else { Write-Output "no rei-log.txt" }
-          if (-not $alive) { exit 1 }
+          if ($fail) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Windows'
         with:
-          name: windows-standalone-screenshot
-          path: ${{ matrix.wd }}/standalone-*.png
+          name: windows-overlay-screenshots
+          path: ${{ matrix.wd }}/overlay-*.png
+
+      - name: Overlay on macOS (standalone launches, page loads in WKWebView)
+        if: runner.os == 'macOS'
+        run: |
+          rm -f "$TMPDIR/rei-log.txt"
+          build/rei_artefacts/Release/Standalone/rei.app/Contents/MacOS/rei &
+          PID=$!
+          sleep 25
+          if kill -0 $PID 2>/dev/null; then echo "still running"; kill $PID; else echo "exited"; exit 1; fi
+          cat "$TMPDIR/rei-log.txt" || echo "no log"
+          grep -q "page ready" "$TMPDIR/rei-log.txt"
 
       - name: Package (macOS)
         if: runner.os == 'macOS'

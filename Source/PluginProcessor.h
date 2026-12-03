@@ -10,7 +10,7 @@ class ReiProcessor final : public juce::AudioProcessor
 {
 public:
     ReiProcessor();
-    ~ReiProcessor() override = default;
+    ~ReiProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -40,9 +40,13 @@ public:
     rei::TransportState transport;
 
     /** Page settings (JSON strings written by the page) + editor size. Not used by the audio thread. */
-    struct UiState { juce::String state, spr; int width = 960, height = 600; };
+    struct UiState { juce::String state, spr; int width = 960, height = 600; bool overlay = true, onTop = true; };
     UiState getUiState() const;
     void setUiState (const UiState&);
+
+    /** The transparent window REI lives in (OverlayWindow). Message thread only. It belongs to
+        the processor so that closing the plug-in window keeps her on screen. */
+    std::unique_ptr<juce::Component> overlayWindow;
 
 private:
     mutable juce::CriticalSection uiLock;

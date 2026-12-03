@@ -49,7 +49,7 @@ function el(tag = 'div') {
     setAttribute() {}, getContext() { return ctx2d; }, click() { this.onclick && this.onclick({ target: this }); }, get firstChild() { return this.querySelector('__first'); }, _kids: kids };
   return e;
 }
-const document = { body: el('body'), querySelector: s => bySel[s] || (bySel[s] = el()), querySelectorAll: () => [], createElement: t => { const e = el(t); created.push(e); return e; }, _h: {}, addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); } };
+const document = { body: el('body'), documentElement: el('html'), elementFromPoint: () => bySel['#gl'] || null, querySelector: s => bySel[s] || (bySel[s] = el()), querySelectorAll: () => [], createElement: t => { const e = el(t); created.push(e); return e; }, _h: {}, addEventListener(t, f) { (this._h[t] = this._h[t] || []).push(f); } };
 const store = {}; const localStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 // ---------------- fake WebAudio ----------------
 const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
@@ -61,7 +61,7 @@ class AudioContext { constructor() { this.sampleRate = 48000; this.destination =
   createGain() { return node(); } createAnalyser() { return node(); } createOscillator() { return node(); } createBiquadFilter() { return node(); } createBufferSource() { return node(); }
   createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } }
 Object.assign(globalThis, { THREE_STUB: THREE, GLTF_STUB: GLTFLoader, document, localStorage, window: globalThis, innerWidth: 1400, innerHeight: 900, devicePixelRatio: 1, AudioContext,
-  location: { reload() {} }, requestAnimationFrame: f => { rafCb = f; }, setInterval: (f, ms) => { intervals.push(f); return intervals.length; }, clearInterval() {},
+  location: { reload() {}, search: process.env.REI_SEARCH || '' }, requestAnimationFrame: f => { rafCb = f; }, setInterval: (f, ms) => { intervals.push(f); return intervals.length; }, clearInterval() {},
   fetch: async (u) => ({ json: async () => JSON.parse(fs.readFileSync(new URL(u, ROOT))) }) });
 const _h = {}; globalThis.addEventListener = (t, f) => { (_h[t] = _h[t] || []).push(f); };
 Object.defineProperty(globalThis, 'performance', { value: { now: () => clock * 1000 }, configurable: true });

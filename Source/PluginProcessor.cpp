@@ -11,6 +11,11 @@ ReiProcessor::ReiProcessor()
 {
 }
 
+ReiProcessor::~ReiProcessor()
+{
+    overlayWindow.reset();   // its web view talks to this processor: goes first
+}
+
 bool ReiProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
@@ -93,6 +98,8 @@ void ReiProcessor::getStateInformation (juce::MemoryBlock& dest)
     t.setProperty ("spr", s.spr, nullptr);
     t.setProperty ("width", s.width, nullptr);
     t.setProperty ("height", s.height, nullptr);
+    t.setProperty ("overlay", s.overlay, nullptr);
+    t.setProperty ("onTop", s.onTop, nullptr);
     if (auto xml = t.createXml())
         copyXmlToBinary (*xml, dest);
 }
@@ -109,6 +116,8 @@ void ReiProcessor::setStateInformation (const void* data, int size)
         s.spr    = t.getProperty ("spr").toString();
         s.width  = juce::jlimit (420, 4000, (int) t.getProperty ("width", 960));
         s.height = juce::jlimit (320, 3000, (int) t.getProperty ("height", 600));
+        s.overlay = (bool) t.getProperty ("overlay", true);
+        s.onTop   = (bool) t.getProperty ("onTop", true);
         setUiState (s);
     }
 }

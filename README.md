@@ -47,5 +47,5 @@ On Windows, install the WebView2 SDK first (see `.github/workflows/build.yml`).
 
 ## Not done yet
 
-- Transparent overlay above the DAW (REI currently lives inside the plug-in window).
+
 - Link with spectr (optional, later).
