@@ -43,12 +43,30 @@ jobs:
         include:
           - os: macos-15-intel
             label: macOS
+            wd: .
           - os: windows-2022
             label: Windows
+            # The repo is called "rei." and Windows can't create a folder whose name ends with a
+            # dot, so the default workspace (D:\a\rei.\rei.) doesn't exist: clone into C:\rei instead.
+            wd: C:\rei
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.wd }}
 
     steps:
       - uses: actions/checkout@v4
+        if: runner.os != 'Windows'
+
+      - name: Checkout (Windows)
+        if: runner.os == 'Windows'
+        working-directory: C:\
+        shell: pwsh
+        run: |
+          git init -q C:\rei
+          git -C C:\rei fetch -q --depth 1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ github.sha }}
+          git -C C:\rei checkout -q FETCH_HEAD
+          Get-ChildItem C:\rei | Select-Object Name
 
       - name: WebView2 SDK (NuGet)
         if: runner.os == 'Windows'
@@ -135,7 +153,7 @@ jobs:
         if: always() && runner.os == 'Windows'
         with:
           name: windows-standalone-screenshot
-          path: standalone-*.png
+          path: ${{ matrix.wd }}/standalone-*.png
 
       - name: Package (macOS)
         if: runner.os == 'macOS'
@@ -157,4 +175,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rei-${{ matrix.label }}
-          path: dist/
+          path: ${{ matrix.wd }}/dist/
