@@ -75,3 +75,9 @@ export function hostHit(on) {
   if (!J) return;
   try { J.emitEvent('reiHit', { on: !!on }); } catch (e) {}
 }
+
+/** Overlay (Windows): the areas that must stay visible and clickable, [[x, y, w, h], ...] in CSS px. */
+export function hostRects(r) {
+  if (!J) return;
+  try { J.emitEvent('reiRects', { r }); } catch (e) {}
+}

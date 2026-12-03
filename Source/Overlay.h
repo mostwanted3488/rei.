@@ -25,9 +25,14 @@ public:
 private:
     void timerCallback() override;
     void applyNative();
+    void applyRegion();
+    float scaleForArea() const;
 
     const rei::overlay::Tech tech;
     ReiView view;
+    void* host = nullptr;                    // Windows host window (hostWindow tech)
+    juce::Rectangle<int> area;               // logical screen area
+    juce::Array<juce::Rectangle<int>> rects; // logical, relative to the overlay
     bool onTop = true, clickThrough = false;
     int ticks = 0;
 

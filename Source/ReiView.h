@@ -22,6 +22,10 @@ public:
     /** Overlay: true when the cursor is over REI or over the page's UI (panel, menu). */
     std::function<void (bool)> onHitChanged;
 
+    /** Overlay: the areas that must stay visible and clickable (REI, panel, menu), in this
+        component's coordinates. */
+    std::function<void (const juce::Array<juce::Rectangle<int>>&)> onRectsChanged;
+
     juce::WebBrowserComponent& getBrowser() noexcept { return web; }
 
     static void log (const juce::String&);

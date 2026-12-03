@@ -145,7 +145,7 @@ h3:first-child{margin-top:0}
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createREI,ANIMS as A31,DANCES,FACE_CELLS} from './brain.js';
-import {inPlugin,HOST,hostInit,hostSave,hostBeats,hostHit} from './host.js';
+import {inPlugin,HOST,hostInit,hostSave,hostBeats,hostHit,hostRects} from './host.js';
 const ANIMS=[...A31,...DANCES.filter(d=>!A31.includes(d))];
 {
 const $=s=>document.querySelector(s);
@@ -480,7 +480,18 @@ function overlayMouse(){if(!OV||!inPlugin||HOST.cx==null)return;const cx=HOST.cx
     on=!!el&&el!==glC&&el!==document.body&&el!==document.documentElement&&!(el.classList&&el.classList.contains('layer'));
     if(!on)on=hitREI(cx,cy-TOP);}
   if(on!==lastHit){lastHit=on;hostHit(on);}}
-function frame(){requestAnimationFrame(frame);const tn=performance.now()/1000;let dt=tn-last;syncHost();overlayMouse();
+// overlay (Windows): only these areas of the window exist — REI with a margin, the open menu / panel
+const box3=new THREE.Box3(),cv=new THREE.Vector3();let rectsT=0,lastRects='';
+function overlayRects(){if(!OV||!inPlugin||now-rectsT<.033)return;rectsT=now;const r=[],q=v=>Math.round(v/8)*8;
+  if(drag.down)r.push([0,0,innerWidth,innerHeight]);
+  else{box3.setFromObject(root);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(let i=0;i<8;i++){cv.set(i&1?box3.max.x:box3.min.x,i&2?box3.max.y:box3.min.y,i&4?box3.max.z:box3.min.z);const p=w2s(cv);x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);}
+    const m=40*S.size;if(Number.isFinite(x0+x1+y0+y1))r.push([q(x0-m),q(y0-m-50*S.size+TOP),q(x1-x0+2*m),q(y1-y0+2*m+50*S.size)]);
+    if(S.spectrum)r.push([q(SPR.x*W),q(TOP+SPR.y*H),q(SPR.w*W),q(SPR.h*H)]);
+    for(const el of [$('#panel'),$('#menu'),$('#spBox')])if(el&&!el.hidden){const b=el.getBoundingClientRect();if(b.width>0)r.push([q(b.left-8),q(b.top-8),q(b.width+16),q(b.height+16)]);}
+    const t=$('#toast');if(t&&t.style.opacity!=='0'&&t.style.opacity!==''){const b=t.getBoundingClientRect();if(b.width>0)r.push([q(b.left),q(b.top),q(b.width),q(b.height)]);}}
+  const k=JSON.stringify(r);if(k!==lastRects){lastRects=k;hostRects(r);}}
+function frame(){requestAnimationFrame(frame);const tn=performance.now()/1000;let dt=tn-last;syncHost();overlayMouse();overlayRects();
   if(S.fpsLimit<60&&dt<1/S.fpsLimit-.002)return;last=tn;now=tn;dt=Math.min(dt,.05);
   updSpectrum(now);physics(dt);
   // what REI perceives this frame

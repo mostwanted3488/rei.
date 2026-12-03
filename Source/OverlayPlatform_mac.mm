@@ -30,6 +30,12 @@ namespace
 
 Tech defaultTech() { return Tech::nsWindow; }
 
+void* createHost (juce::Rectangle<int>, bool) { return nullptr; }
+void destroyHost (void*) {}
+void setHostBounds (void*, juce::Rectangle<int>) {}
+void setHostTopmost (void*, bool) {}
+void setHostRegion (void*, const juce::Array<juce::Rectangle<int>>&) {}
+
 void makeTransparent (void* handle, Tech)
 {
     auto* view = (NSView*) handle;

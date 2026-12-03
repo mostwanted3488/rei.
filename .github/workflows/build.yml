@@ -159,7 +159,7 @@ jobs:
           $bd = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","Tests/ci/backdrop.ps1" -PassThru
           Start-Sleep -Seconds 6
           Shot "backdrop"
-          foreach ($tech in "blur", "dwm", "juce") {
+          foreach ($tech in "host", "dwm") {
             $env:REI_OVERLAY_TECH = $tech
             Remove-Item (Join-Path $env:TEMP "rei-log.txt") -ErrorAction SilentlyContinue
             $p = Start-Process build/rei_artefacts/Release/Standalone/rei.exe -PassThru
@@ -194,13 +194,15 @@ jobs:
       - name: Overlay on macOS (standalone launches, page loads in WKWebView)
         if: runner.os == 'macOS'
         run: |
-          rm -f "$TMPDIR/rei-log.txt"
+          find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt -delete 2>/dev/null || true
           build/rei_artefacts/Release/Standalone/rei.app/Contents/MacOS/rei &
           PID=$!
           sleep 25
           if kill -0 $PID 2>/dev/null; then echo "still running"; kill $PID; else echo "exited"; exit 1; fi
-          cat "$TMPDIR/rei-log.txt" || echo "no log"
-          grep -q "page ready" "$TMPDIR/rei-log.txt"
+          LOG=$(find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt 2>/dev/null | head -1)
+          echo "log: $LOG"
+          cat "$LOG" || echo "no log"
+          grep -q "page ready" "$LOG"
 
       - name: Package (macOS)
         if: runner.os == 'macOS'

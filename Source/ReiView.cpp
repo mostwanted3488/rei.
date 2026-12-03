@@ -66,6 +66,15 @@ juce::WebBrowserComponent::Options ReiView::makeOptions (juce::Colour background
         .withEventListener ("reiHello", [this] (const juce::var&) { sendInit(); })
         .withEventListener ("reiSave",  [this] (const juce::var& v) { onSave (v); })
         .withEventListener ("reiHit",   [this] (const juce::var& v) { if (onHitChanged) onHitChanged ((bool) v.getProperty ("on", false)); })
+        .withEventListener ("reiRects", [this] (const juce::var& v)
+        {
+            juce::Array<juce::Rectangle<int>> rects;
+            if (auto* arr = v.getProperty ("r", {}).getArray())
+                for (auto& item : *arr)
+                    if (auto* a = item.getArray(); a != nullptr && a->size() == 4)
+                        rects.add ({ (int) (*a)[0], (int) (*a)[1], (int) (*a)[2], (int) (*a)[3] });
+            if (onRectsChanged) onRectsChanged (rects);
+        })
         .withEventListener ("reiLog",   [] (const juce::var& v) { log ("page: " + v.getProperty ("msg", {}).toString()); });
 }
 
@@ -79,8 +88,6 @@ ReiView::ReiView (ReiProcessor& p, Mode m, juce::Colour background)
     if (mode == Mode::overlay)
     {
         url << "?overlay=1";
-        if (background.isOpaque())   // Windows colour-key overlay: the page paints this exact colour where it is empty
-            url << "&key=" << background.toDisplayString (false).toLowerCase();
     }
     web.goToURL (url);
     log (juce::String (mode == Mode::overlay ? "overlay" : "window") + " view loading " + url);

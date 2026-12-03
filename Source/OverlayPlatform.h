@@ -2,35 +2,36 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-/** Native tweaks that turn a borderless JUCE window holding a web view into a
-    "PNG on top of the DAW": only REI is drawn, everything else shows the apps below
-    and lets the mouse through. */
+/** Native side of the overlay: a window above the DAW where only REI (and her menu / panel
+    when open) is drawn and clickable - the rest shows and receives the apps below, like a PNG.
+
+    Windows: a native popup window created with WS_EX_NOREDIRECTIONBITMAP (it has no surface of
+             its own, so only the web view's DirectComposition content is visible, with alpha).
+             The JUCE component holding the web view is attached to it as a child. Clicks: the
+             window region is kept to the areas the page reports (REI, panel, menu).
+    macOS:   a non-opaque NSWindow, WKWebView without background. Clicks: ignoresMouseEvents is
+             switched by the page reporting whether the cursor is over REI / the UI. */
 namespace rei::overlay
 {
     enum class Tech
     {
-        colourKey,   // Windows: layered colour key (does NOT work: WebView2 doesn't render in it - kept for reference)
-        juceAlpha,   // Windows: JUCE non-opaque window + transparent WebView2 (draws a white background: no)
-        blur,        // Windows: opaque window, DWM blur-behind with an empty region + transparent WebView2
-        dwm,         // Windows: opaque window, DWM frame extended over the client + transparent WebView2
-        nsWindow     // macOS: non-opaque NSWindow + WKWebView without background (real alpha)
+        hostWindow,   // Windows (default)
+        dwm,          // Windows: opaque JUCE window + DWM frame over the client (comparison only)
+        nsWindow      // macOS
     };
-
-    /** Windows: the colour the page paints where REI isn't. Close to her outline colour so the
-        anti-aliased edge pixels don't make a visible fringe. */
-    inline const juce::Colour kKey { (juce::uint8) 1, (juce::uint8) 0, (juce::uint8) 2 };
 
     Tech defaultTech();
 
-    /** true when the JUCE window must be opaque (the transparency comes from the OS). */
-    inline bool usesOpaqueWindow (Tech t) { return t == Tech::colourKey || t == Tech::blur || t == Tech::dwm; }
+    // --- Windows host window (physical pixels) ---------------------------------------------
+    void* createHost (juce::Rectangle<int> physicalBounds, bool topmost);
+    void  destroyHost (void* host);
+    void  setHostBounds (void* host, juce::Rectangle<int> physicalBounds);
+    void  setHostTopmost (void* host, bool);
+    /** Only these rectangles (physical pixels, relative to the window) are drawn and clickable. */
+    void  setHostRegion (void* host, const juce::Array<juce::Rectangle<int>>& rects);
 
-    /** After addToDesktop. nativeHandle = ComponentPeer::getNativeHandle(). */
+    // --- JUCE peer handle (dwm / macOS) ------------------------------------------------------
     void makeTransparent (void* nativeHandle, Tech);
-
-    /** true = the mouse goes to the windows below. */
     void setClickThrough (void* nativeHandle, bool);
-
-    /** Keep above the DAW (and above full-screen apps on macOS). */
     void setFloating (void* nativeHandle, bool);
 }

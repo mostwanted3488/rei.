@@ -20,7 +20,7 @@ class Obj { constructor() { this.position = new V3(); this.rotation = new Rot();
   getWorldQuaternion(q) { return q; } updateMatrixWorld() {} lookAt() {} updateProjectionMatrix() {} }
 class Mat { constructor(o = {}) { Object.assign(this, o); this.color = this.color || { setScalar() {} }; } }
 class Tex { constructor() { this.offset = new V2(); this.repeat = new V2(1, 1); this.needsUpdate = false; } }
-const THREE = { Vector2: V2, Vector3: V3, Quaternion: class { invert() { return this; } }, Object3D: Obj, Scene: Obj, Group: Obj,
+const THREE = { Vector2: V2, Vector3: V3, Box3: class { constructor() { this.min = new V3(); this.max = new V3(); } setFromObject() { this.min.set(-1, 0, -.5); this.max.set(1, 2.4, .5); return this; } }, Quaternion: class { invert() { return this; } }, Object3D: Obj, Scene: Obj, Group: Obj,
   Mesh: class extends Obj { constructor(g, m) { super(); this.geometry = g || { index: { count: 300 } }; this.material = m; this.isMesh = true; } },
   WebGLRenderer: class { setClearColor() {} setPixelRatio() {} setSize() {} render() {} },
   OrthographicCamera: class extends Obj { constructor(l, r, t, b) { super(); Object.assign(this, { left: l, right: r, top: t, bottom: b }); } },
@@ -119,5 +119,6 @@ ok('menu has no Transport entry in the plug-in', !/Transport/.test(menu.innerHTM
 intervals.forEach(f => f()); ok('settings saved into the plug-in state', !!hostSaved.state && JSON.parse(hostSaved.state).s.size === 1, hostSaved.state.slice(0, 60) + '…');
 D.S.size = 1.3; intervals.forEach(f => f()); ok('changed setting re-saved', JSON.parse(hostSaved.state).s.size === 1.3);
 const nH = (globalThis.__wh = 0); prun(5, 'tail'); ok('no runtime errors', !errors.length, errors.slice(0, 3).join(' | '));
+if (OVL) ok('overlay: visible/clickable areas sent to the plug-in', sent.some(e => e[0] === 'reiRects' && e[1].r.length >= 1), JSON.stringify((sent.filter(e => e[0] === 'reiRects').pop() || [0, {}])[1].r));
 if (OVL) ok('overlay: hit state sent to the plug-in (click-through control)', sent.some(e => e[0] === 'reiHit'), sent.filter(e => e[0] === 'reiHit').map(e => e[1].on).join(','));
 console.log(report.join('\n')); process.exit(report.some(l => l.startsWith('FAIL')) ? 1 : 0);
