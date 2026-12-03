@@ -10,8 +10,9 @@ namespace rei::overlay
     enum class Tech
     {
         colourKey,   // Windows: layered colour key (does NOT work: WebView2 doesn't render in it - kept for reference)
-        juceAlpha,   // Windows: JUCE non-opaque window (Direct2D / DirectComposition) + transparent WebView2
-        dwm,         // Windows: same + DWM glass over the client area
+        juceAlpha,   // Windows: JUCE non-opaque window + transparent WebView2 (draws a white background: no)
+        blur,        // Windows: opaque window, DWM blur-behind with an empty region + transparent WebView2
+        dwm,         // Windows: opaque window, DWM frame extended over the client + transparent WebView2
         nsWindow     // macOS: non-opaque NSWindow + WKWebView without background (real alpha)
     };
 
@@ -20,6 +21,9 @@ namespace rei::overlay
     inline const juce::Colour kKey { (juce::uint8) 1, (juce::uint8) 0, (juce::uint8) 2 };
 
     Tech defaultTech();
+
+    /** true when the JUCE window must be opaque (the transparency comes from the OS). */
+    inline bool usesOpaqueWindow (Tech t) { return t == Tech::colourKey || t == Tech::blur || t == Tech::dwm; }
 
     /** After addToDesktop. nativeHandle = ComponentPeer::getNativeHandle(). */
     void makeTransparent (void* nativeHandle, Tech);

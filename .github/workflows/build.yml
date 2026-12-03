@@ -139,27 +139,39 @@ jobs:
           }
           "@
           $fail = $false
-          $bd = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","Tests/ci/backdrop.ps1" -PassThru
-          Start-Sleep -Seconds 6
-          foreach ($tech in "juce", "dwm") {
-            $env:REI_OVERLAY_TECH = $tech
-            Remove-Item (Join-Path $env:TEMP "rei-log.txt") -ErrorAction SilentlyContinue
-            $p = Start-Process build/rei_artefacts/Release/Standalone/rei.exe -PassThru
-            Start-Sleep -Seconds 25
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class C { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); }
+          "@
+          function Shot($name) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            $bmp.Save("overlay-$tech.png")
+            $bmp.Save("overlay-$name.png")
             $small = New-Object System.Drawing.Bitmap $bmp, 960, ([int](960 * $b.Height / $b.Width))
             $ms = New-Object System.IO.MemoryStream
             $small.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
             $b64 = [Convert]::ToBase64String($ms.ToArray())
-            for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Output ("IMG-$tech " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Output ("IMG-$name " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+          }
+          [void][C]::SetCursorPos(5, 400)
+          $bd = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","Tests/ci/backdrop.ps1" -PassThru
+          Start-Sleep -Seconds 6
+          Shot "backdrop"
+          foreach ($tech in "blur", "dwm", "juce") {
+            $env:REI_OVERLAY_TECH = $tech
+            Remove-Item (Join-Path $env:TEMP "rei-log.txt") -ErrorAction SilentlyContinue
+            $p = Start-Process build/rei_artefacts/Release/Standalone/rei.exe -PassThru
+            Start-Sleep -Seconds 25
+            Shot $tech
             # who gets a click at the top-left of the screen (empty area of the overlay)?
             $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
             # (60,60) and (300,200): empty screen. The last point: REI (bottom centre of the work area)
-            foreach ($pt in @(@(60, 60), @(300, 200), @([int]($wa.Width / 2), [int]($wa.Bottom - 70)))) {
+            $rx = [int]($wa.Width / 2); $ry = [int]($wa.Bottom - 70)
+            # cursor away -> empty point; cursor on REI -> REI; cursor away again -> empty point
+            foreach ($pt in @(@(60, 60, 5, 400), @($rx, $ry, $rx, $ry), @(300, 200, 5, 400))) {
+              [void][C]::SetCursorPos($pt[2], $pt[3]); Start-Sleep -Milliseconds 1200
               $q = New-Object W+P; $q.X = $pt[0]; $q.Y = $pt[1]
               $h = [W]::GetAncestor([W]::WindowFromPoint($q), 2); $owner = 0
               [void][W]::GetWindowThreadProcessId($h, [ref]$owner)

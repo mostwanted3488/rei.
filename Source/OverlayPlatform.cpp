@@ -19,7 +19,10 @@ Tech defaultTech()
 {
     // REI_OVERLAY_TECH=dwm switches technique (used by the CI comparison)
     const auto env = juce::SystemStats::getEnvironmentVariable ("REI_OVERLAY_TECH", {});
-    return env == "dwm" ? Tech::dwm : env == "colorkey" ? Tech::colourKey : Tech::juceAlpha;
+    if (env == "juce")     return Tech::juceAlpha;
+    if (env == "blur")     return Tech::blur;
+    if (env == "colorkey") return Tech::colourKey;
+    return Tech::dwm;
 }
 
 void makeTransparent (void* handle, Tech tech)
@@ -45,6 +48,15 @@ void makeTransparent (void* handle, Tech tech)
             MARGINS m { -1, -1, -1, -1 };
             DwmExtendFrameIntoClientArea (hwnd, &m);
         }
+        else if (tech == Tech::blur)
+        {
+            DWM_BLURBEHIND bb {};
+            bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
+            bb.fEnable = TRUE;
+            bb.hRgnBlur = CreateRectRgn (0, 0, -1, -1);   // empty region: alpha without the blur
+            DwmEnableBlurBehindWindow (hwnd, &bb);
+            DeleteObject (bb.hRgnBlur);
+        }
     }
 
     SetWindowPos (hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -56,12 +68,25 @@ void setClickThrough (void* handle, bool through)
     if (hwnd == nullptr)
         return;
 
+    // WS_EX_TRANSPARENT only lets clicks through on a layered window. The colour-key window is
+    // always layered; the others become layered only while the cursor is away from REI.
     auto ex = GetWindowLongPtrW (hwnd, GWL_EXSTYLE);
-    if ((ex & WS_EX_LAYERED) == 0)
-        return;   // WS_EX_TRANSPARENT only lets clicks through on layered windows
-    const auto wanted = through ? (ex | WS_EX_TRANSPARENT) : (ex & ~(LONG_PTR) WS_EX_TRANSPARENT);
+
+    BYTE a = 0; COLORREF key = 0; DWORD flags = 0;
+    const bool colourKeyed = (ex & WS_EX_LAYERED) != 0 && GetLayeredWindowAttributes (hwnd, &key, &a, &flags) && (flags & LWA_COLORKEY) != 0;
+
+    LONG_PTR wanted = ex;
+    if (colourKeyed)
+        wanted = through ? (ex | WS_EX_TRANSPARENT) : (ex & ~(LONG_PTR) WS_EX_TRANSPARENT);
+    else
+        wanted = through ? (ex | WS_EX_TRANSPARENT | WS_EX_LAYERED) : (ex & ~(LONG_PTR) (WS_EX_TRANSPARENT | WS_EX_LAYERED));
+
     if (wanted != ex)
+    {
         SetWindowLongPtrW (hwnd, GWL_EXSTYLE, wanted);
+        if (! colourKeyed && through)
+            SetLayeredWindowAttributes (hwnd, 0, 255, LWA_ALPHA);
+    }
 }
 
 void setFloating (void* handle, bool top)

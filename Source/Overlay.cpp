@@ -10,6 +10,7 @@ namespace
         {
             case Tech::colourKey: return kKey;                              // opaque key colour
             case Tech::juceAlpha:
+            case Tech::blur:
             case Tech::dwm:
             case Tech::nsWindow:  return juce::Colours::transparentBlack;   // no web view background
         }
@@ -24,18 +25,26 @@ OverlayWindow::OverlayWindow (ReiProcessor& p, juce::Rectangle<int> area, bool t
 {
     // Windows: an opaque window (layered colour key / DWM do the transparency).
     // macOS: a non-opaque NSWindow, the WKWebView draws with real alpha.
-    setOpaque (tech == Tech::colourKey);
+    setOpaque (usesOpaqueWindow (tech));
     addAndMakeVisible (view);
 
     view.onHitChanged = [this] (bool overReiOrUi)
     {
         clickThrough = ! overReiOrUi;
+        ReiView::log (overReiOrUi ? "cursor over REI / UI: clickable" : "cursor away: click-through");
         if (auto* peer = getPeer())
             setClickThrough (peer->getNativeHandle(), clickThrough);
     };
 
     setBounds (area);
     addToDesktop (0);
+   #if JUCE_WINDOWS
+    // software renderer: its back buffer keeps alpha = 0 where we paint transparent black,
+    // which DWM (blur-behind / extended frame) shows as "nothing"
+    if (usesOpaqueWindow (tech) && tech != Tech::colourKey)
+        if (auto* peer = getPeer())
+            peer->setCurrentRenderingEngine (0);
+   #endif
     setAlwaysOnTop (onTop);
     setVisible (true);
     applyNative();
@@ -77,6 +86,8 @@ void OverlayWindow::paint (juce::Graphics& g)
 {
     if (tech == Tech::colourKey)
         g.fillAll (kKey);   // never visible: same colour as the key
+    else if (usesOpaqueWindow (tech))
+        g.fillAll (juce::Colours::transparentBlack);
 }
 
 void OverlayWindow::resized()
