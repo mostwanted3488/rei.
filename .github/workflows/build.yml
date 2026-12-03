@@ -37,6 +37,31 @@ jobs:
           node Tests/web/plugin_smoke.mjs 2>/dev/null
           REI_SEARCH='?overlay=1&key=010002' node Tests/web/plugin_smoke.mjs 2>/dev/null
 
+  mac-quick:
+    # fast macOS check (Standalone only, x86_64): does the page load in WKWebView?
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
+      - name: Build standalone
+        run: cmake --build build --config Release --parallel --target rei_Standalone
+      - name: Run (overlay, then window mode)
+        run: |
+          ok=1
+          for mode in overlay window; do
+            find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt -delete 2>/dev/null || true
+            if [ $mode = window ]; then export REI_START_MODE=window; fi
+            build/rei_artefacts/Release/Standalone/rei.app/Contents/MacOS/rei &
+            PID=$!
+            sleep 40
+            if kill -0 $PID 2>/dev/null; then echo "[$mode] still running"; kill $PID; sleep 2; else echo "[$mode] exited"; ok=0; fi
+            LOG=$(find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt 2>/dev/null | head -1)
+            echo "[$mode] log: $LOG"; cat "$LOG" || echo "no log"
+            grep -q "page ready" "$LOG" || ok=0
+          done
+          [ $ok = 1 ]
+
   build:
     strategy:
       fail-fast: false

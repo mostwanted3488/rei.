@@ -163,7 +163,9 @@ function saveSPR(){const j=JSON.stringify(SPR);try{localStorage.setItem('rei.spr
 
 /* ================= RENDERER ================= */
 const glC=$('#gl');
-const renderer=new THREE.WebGLRenderer({canvas:glC,alpha:true,antialias:true});
+const boot=m=>{if(inPlugin)HOST.log('boot: '+m);};boot('three.js loaded');
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas:glC,alpha:true,antialias:true});}catch(err){boot('WebGL failed: '+err.message);$('#load').textContent='rei. — WebGL is not available ('+err.message+')';throw err;}
+boot('WebGL ok');
 renderer.setClearColor(0,0);
 const scene=new THREE.Scene();
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);
@@ -197,14 +199,14 @@ function outlineMat(w){const m=new THREE.MeshBasicMaterial({color:0x1b1624,side:
     .replace('#include <project_vertex>','#include <project_vertex>\nif(uSnap.x>0.0){vec4 pp=gl_Position;pp.xy=floor(pp.xy/pp.w*uSnap+0.5)/uSnap*pp.w;gl_Position=pp;}');};return m;}
 const OL=outlineMat(.011),OLthin=outlineMat(.006);
 let gltf;try{
-  const j=await (await fetch('rei.json')).json();
+  const j=await (await fetch('rei.json')).json();boot('model data loaded');
   const bin=Uint8Array.from(atob(j.buffers[0].uri.split(',')[1]),c=>c.charCodeAt(0));delete j.buffers[0].uri;
   let jb=new TextEncoder().encode(JSON.stringify(j));const jp=(4-jb.length%4)%4,bp=(4-bin.length%4)%4;
   const glb=new Uint8Array(12+8+jb.length+jp+8+bin.length+bp),dv=new DataView(glb.buffer);
   dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,glb.length,true);
   dv.setUint32(12,jb.length+jp,true);dv.setUint32(16,0x4E4F534A,true);glb.set(jb,20);glb.fill(32,20+jb.length,20+jb.length+jp);
   let o=20+jb.length+jp;dv.setUint32(o,bin.length+bp,true);dv.setUint32(o+4,0x004E4942,true);glb.set(bin,o+8);
-  gltf=await new GLTFLoader().parseAsync(glb.buffer,'./');}catch(err){$('#load').textContent='rei. — could not load rei.glb ('+err.message+')';throw err;}
+  gltf=await new GLTFLoader().parseAsync(glb.buffer,'./');boot('model parsed');}catch(err){boot('model failed: '+(err&&err.message));$('#load').textContent='rei. — could not load rei.glb ('+err.message+')';throw err;}
 scene.add(gltf.scene);
 const NODE_NAMES=['root','hips','spine','head','skull','hp','shL','elL','shR','elR','lgL','knL','ftL','lgR','knR','ftR'];
 const rig={};gltf.scene.traverse(o=>{if(NODE_NAMES.includes(o.name)&&!rig[o.name])rig[o.name]=o;});
