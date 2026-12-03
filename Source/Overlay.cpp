@@ -9,6 +9,7 @@ namespace
         switch (t)
         {
             case Tech::colourKey: return kKey;                              // opaque key colour
+            case Tech::juceAlpha:
             case Tech::dwm:
             case Tech::nsWindow:  return juce::Colours::transparentBlack;   // no web view background
         }

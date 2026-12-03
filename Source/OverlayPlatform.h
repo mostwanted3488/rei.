@@ -9,8 +9,9 @@ namespace rei::overlay
 {
     enum class Tech
     {
-        colourKey,   // Windows: layered window, every pixel of kKey is transparent and click-through
-        dwm,         // Windows: DWM glass + transparent WebView2 background (alternative)
+        colourKey,   // Windows: layered colour key (does NOT work: WebView2 doesn't render in it - kept for reference)
+        juceAlpha,   // Windows: JUCE non-opaque window (Direct2D / DirectComposition) + transparent WebView2
+        dwm,         // Windows: same + DWM glass over the client area
         nsWindow     // macOS: non-opaque NSWindow + WKWebView without background (real alpha)
     };
 

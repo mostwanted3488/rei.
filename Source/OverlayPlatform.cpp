@@ -19,7 +19,7 @@ Tech defaultTech()
 {
     // REI_OVERLAY_TECH=dwm switches technique (used by the CI comparison)
     const auto env = juce::SystemStats::getEnvironmentVariable ("REI_OVERLAY_TECH", {});
-    return env == "dwm" ? Tech::dwm : Tech::colourKey;
+    return env == "dwm" ? Tech::dwm : env == "colorkey" ? Tech::colourKey : Tech::juceAlpha;
 }
 
 void makeTransparent (void* handle, Tech tech)
@@ -40,8 +40,11 @@ void makeTransparent (void* handle, Tech tech)
     else
     {
         SetWindowLongPtrW (hwnd, GWL_EXSTYLE, ex);
-        MARGINS m { -1, -1, -1, -1 };
-        DwmExtendFrameIntoClientArea (hwnd, &m);
+        if (tech == Tech::dwm)
+        {
+            MARGINS m { -1, -1, -1, -1 };
+            DwmExtendFrameIntoClientArea (hwnd, &m);
+        }
     }
 
     SetWindowPos (hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
