@@ -2,8 +2,9 @@
 #  - tests   : ReiTests on Linux, Windows and macOS (bit-exact passthrough, analysis, transport, state)
 #  - build   : VST3 (+ Standalone) for Windows and macOS (universal: Apple Silicon + Intel), AU on macOS,
 #              pluginval on the VST3, auval on the AU, ready-to-install zips
-#  - Windows : the standalone app is launched on the runner and a screenshot of the desktop is taken
-#              (checks that the web view + three.js really draw REI)
+#  - Windows : the standalone app is launched over a fake DAW window; screenshot + click-through probes
+#              (REI drawn with no background, clicks around her reach the window below)
+#  - macOS   : the standalone app is launched; the page must load (no WebGL on GitHub's macOS VMs)
 # Download the plug-ins from the "Artifacts" section at the bottom of a run.
 name: Build
 
@@ -36,31 +37,6 @@ jobs:
           node Tests/web/page_smoke.mjs 2>/dev/null
           node Tests/web/plugin_smoke.mjs 2>/dev/null
           REI_SEARCH='?overlay=1&key=010002' node Tests/web/plugin_smoke.mjs 2>/dev/null
-
-  mac-quick:
-    # fast macOS check (Standalone only, x86_64): does the page load in WKWebView?
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64
-      - name: Build standalone
-        run: cmake --build build --config Release --parallel --target rei_Standalone
-      - name: Run (overlay, then window mode)
-        run: |
-          ok=1
-          for mode in overlay window; do
-            find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt -delete 2>/dev/null || true
-            if [ $mode = window ]; then export REI_START_MODE=window; fi
-            build/rei_artefacts/Release/Standalone/rei.app/Contents/MacOS/rei &
-            PID=$!
-            sleep 40
-            if kill -0 $PID 2>/dev/null; then echo "[$mode] still running"; kill $PID; sleep 2; else echo "[$mode] exited"; ok=0; fi
-            LOG=$(find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt 2>/dev/null | head -1)
-            echo "[$mode] log: $LOG"; cat "$LOG" || echo "no log"
-            grep -q "page ready" "$LOG" || ok=0
-          done
-          [ $ok = 1 ]
 
   build:
     strategy:
@@ -229,7 +205,10 @@ jobs:
             if kill -0 $PID 2>/dev/null; then echo "[$mode] still running"; kill $PID; sleep 2; else echo "[$mode] exited"; ok=0; fi
             LOG=$(find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt 2>/dev/null | head -1)
             echo "[$mode] log: $LOG"; cat "$LOG" || echo "no log"
-            grep -q "page ready" "$LOG" || ok=0
+            # GitHub's macOS VMs have no GPU, so WebKit has no WebGL there ("WebGL failed"): on these
+            # runners we can only check that the page loads and talks to the plug-in.
+            grep -q "page connected" "$LOG" && grep -q "boot: three.js loaded" "$LOG" || ok=0
+            grep -q "page ready\|WebGL failed" "$LOG" || ok=0
           done
           [ $ok = 1 ]
 
