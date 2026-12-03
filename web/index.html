@@ -97,7 +97,6 @@ h3:first-child{margin-top:0}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 <script>{const q=new URLSearchParams(location.search);if(q.get('overlay')==='1'){const d=document.documentElement;d.classList.add('ov');const k=q.get('key');d.style.setProperty('--key',k?'#'+k:'transparent');}}</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
 <div id="load">rei. — loading model…</div>
@@ -142,8 +141,8 @@ h3:first-child{margin-top:0}
 <div id="toast">▶ at the top starts the music — REI wakes up and puts her headphones on · right-click for the menu</div>
 
 <script type="module">
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as THREE from './lib/three.module.js';   // bundled, no import map (older macOS WebKit)
+import {GLTFLoader} from './lib/addons/loaders/GLTFLoader.js';
 import {createREI,ANIMS as A31,DANCES,FACE_CELLS} from './brain.js';
 import {inPlugin,HOST,hostInit,hostSave,hostBeats,hostHit,hostRects} from './host.js';
 const ANIMS=[...A31,...DANCES.filter(d=>!A31.includes(d))];

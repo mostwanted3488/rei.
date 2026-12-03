@@ -107,6 +107,7 @@ void ReiView::resized()
 
 void ReiView::sendInit()
 {
+    log ("page connected (" + juce::String (mode == Mode::overlay ? "overlay" : "window") + ")");
     const auto ui = processor.getUiState();
     web.emitEventIfBrowserIsVisible ("reiInit", makeObject ({ { "state", ui.state }, { "spr", ui.spr } }));
 }

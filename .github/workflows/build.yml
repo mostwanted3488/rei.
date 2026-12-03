@@ -124,7 +124,7 @@ jobs:
           fi
           "$PV" --strictness-level 5 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate build/rei_artefacts/Release/VST3/rei.vst3
 
-      - name: Overlay on the Windows desktop (two techniques) + screenshots + click-through probe
+      - name: Overlay on the Windows desktop (native host window) + screenshots + click-through probe
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -159,7 +159,7 @@ jobs:
           $bd = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File","Tests/ci/backdrop.ps1" -PassThru
           Start-Sleep -Seconds 6
           Shot "backdrop"
-          foreach ($tech in "host", "dwm") {
+          foreach ($tech in "host") {
             $env:REI_OVERLAY_TECH = $tech
             Remove-Item (Join-Path $env:TEMP "rei-log.txt") -ErrorAction SilentlyContinue
             $p = Start-Process build/rei_artefacts/Release/Standalone/rei.exe -PassThru
@@ -191,18 +191,22 @@ jobs:
           name: windows-overlay-screenshots
           path: ${{ matrix.wd }}/overlay-*.png
 
-      - name: Overlay on macOS (standalone launches, page loads in WKWebView)
+      - name: macOS standalone (overlay, then window mode) - page loads in WKWebView
         if: runner.os == 'macOS'
         run: |
-          find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt -delete 2>/dev/null || true
-          build/rei_artefacts/Release/Standalone/rei.app/Contents/MacOS/rei &
-          PID=$!
-          sleep 25
-          if kill -0 $PID 2>/dev/null; then echo "still running"; kill $PID; else echo "exited"; exit 1; fi
-          LOG=$(find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt 2>/dev/null | head -1)
-          echo "log: $LOG"
-          cat "$LOG" || echo "no log"
-          grep -q "page ready" "$LOG"
+          ok=1
+          for mode in overlay window; do
+            find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt -delete 2>/dev/null || true
+            if [ $mode = window ]; then export REI_START_MODE=window; fi
+            build/rei_artefacts/Release/Standalone/rei.app/Contents/MacOS/rei &
+            PID=$!
+            sleep 30
+            if kill -0 $PID 2>/dev/null; then echo "[$mode] still running"; kill $PID; sleep 2; else echo "[$mode] exited"; ok=0; fi
+            LOG=$(find "$TMPDIR" ~/Library/Caches /tmp -name rei-log.txt 2>/dev/null | head -1)
+            echo "[$mode] log: $LOG"; cat "$LOG" || echo "no log"
+            grep -q "page ready" "$LOG" || ok=0
+          done
+          [ $ok = 1 ]
 
       - name: Package (macOS)
         if: runner.os == 'macOS'

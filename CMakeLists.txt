@@ -64,6 +64,15 @@ if(REI_BUILD_PLUGIN)
     rei_fetch("https://cdn.jsdelivr.net/npm/three@${REI_THREE}/examples/jsm/utils/BufferGeometryUtils.js" "${REI_WEBLIB}/BufferGeometryUtils.js")
     rei_fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/vt323/VT323-Regular.ttf" "${REI_WEBLIB}/VT323-Regular.ttf")
 
+    # The loaders import the bare name 'three', which needs an import map (macOS 13.3+ WebKit).
+    # Point them at the bundled file instead: /lib/addons/<dir>/x.js -> /lib/three.module.js
+    foreach(f GLTFLoader.js BufferGeometryUtils.js)
+        file(READ "${REI_WEBLIB}/${f}" src)
+        string(REPLACE "from 'three';" "from '../../three.module.js';" src "${src}")
+        string(REPLACE "from \"three\";" "from '../../three.module.js';" src "${src}")
+        file(WRITE "${REI_WEBLIB}/${f}" "${src}")
+    endforeach()
+
     set(REI_FORMATS VST3 Standalone)
     if(APPLE)
         list(APPEND REI_FORMATS AU)

@@ -45,6 +45,13 @@ ReiEditor::ReiEditor (ReiProcessor& p)
     setResizable (true, true);
     setResizeLimits (420, 240, 4000, 3000);
 
+    if (juce::SystemStats::getEnvironmentVariable ("REI_START_MODE", {}) == "window")   // CI
+    {
+        auto s = processor.getUiState();
+        s.overlay = false;
+        processor.setUiState (s);
+    }
+
     const auto ui = processor.getUiState();
     if (ui.overlay)
     {

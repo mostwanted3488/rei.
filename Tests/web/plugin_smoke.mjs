@@ -77,8 +77,8 @@ const hostFrame = f => (juceL.reiFrame || []).forEach(cb => cb(f));
 // ---------------- load the real page script ----------------
 const html = fs.readFileSync(new URL('index.html', ROOT), 'utf8');
 let src = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-src = src.replace("import * as THREE from 'three';", 'const THREE = globalThis.THREE_STUB;')
-  .replace("import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';", 'const GLTFLoader = globalThis.GLTF_STUB;')
+src = src.replace(/import \* as THREE from '[^']*';/, 'const THREE = globalThis.THREE_STUB;')
+  .replace(/import \{GLTFLoader\} from '[^']*';/, 'const GLTFLoader = globalThis.GLTF_STUB;')
   .replace("from './brain.js';", `from 'file:///tmp/brain_under_test.mjs';`)
   .replace("from './host.js';", `from 'file:///tmp/host_under_test.mjs';`).replace(/while\(/g, 'while(globalThis.__w(\'page\')&&');
 fs.writeFileSync('/tmp/host_under_test.mjs', fs.readFileSync(new URL('host.js', ROOT), 'utf8'));
