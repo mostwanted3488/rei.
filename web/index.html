@@ -358,7 +358,7 @@ function onMove(x,y){const tt=performance.now()/1000,dd=Math.hypot(x-mouse.x,y-m
   if(drag.down){if(!drag.active&&Math.hypot(x-drag.sx,y-drag.sy)>6){drag.active=true;phys.air=false;rei.walkTo=null;}
     drag.vx=lerp(drag.vx,(x-drag.lx)*60,.3);drag.vy=lerp(drag.vy,(y-drag.ly)*60,.3);drag.lx=x;drag.ly=y;drag.px=x;drag.py=y;}
   mouse.hover=S.mouse&&hitREI(x,y);glC.style.cursor=drag.active?'grabbing':(mouse.hover?'grab':'default');}
-glC.addEventListener('pointermove',e=>{const{x,y}=evXY(e);onMove(x,y);});
+let realMoveT=-1;glC.addEventListener('pointermove',e=>{realMoveT=now;const{x,y}=evXY(e);onMove(x,y);});
 glC.addEventListener('pointerup',e=>{if(!drag.down)return;drag.down=false;
   if(drag.active){drag.active=false;
     const sg=S.spectrum?spGround(pos.x):null;
@@ -474,7 +474,7 @@ let lastBpm=0;function syncHost(){if(!inPlugin)return;A.playing=HOST.playing;A.b
   if(A.bpm!==lastBpm){lastBpm=A.bpm;$('#iBpm').value=A.bpm;}$('#bPlay').classList.toggle('on',A.playing);}
 let ovCx=null,ovCy=null,hitT=0,lastHit=null;
 function overlayMouse(){if(!OV||!inPlugin||HOST.cx==null)return;const cx=HOST.cx,cy=HOST.cy;
-  if(!drag.down&&(cx!==ovCx||cy!==ovCy)){ovCx=cx;ovCy=cy;onMove(cx,cy-TOP);}
+  if(!drag.down&&(cx!==ovCx||cy!==ovCy)){ovCx=cx;ovCy=cy;if(now-realMoveT>.3)onMove(cx,cy-TOP);}
   if(now-hitT<.04)return;hitT=now;
   let on=drag.down;
   if(!on&&cx>=0&&cy>=0&&cx<innerWidth&&cy<innerHeight){const el=document.elementFromPoint(cx,cy);

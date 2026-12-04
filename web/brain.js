@@ -298,6 +298,7 @@ export function createREI(opt = {}) {
   me.event = (type, d = {}) => {
     const P = PERS[set('personality')] || PERS.calm;
     if (type === 'click') {
+      if (me.playingNow && me.cur.name !== 'sleep') { me.mood.v = clamp(me.mood.v + .04, -1, 1); me.setExpr('happy', 1.2); return; }   // dancing: the mouse never interrupts her
       me.clicks = me.clicks.filter(t => me.now - t < 4); me.clicks.push(me.now);
       if (me.cur.name === 'sleep') { me.mood.v -= .12; me.mood.a += .2; me.pendingSocial = { name: 'wake_up', expr: 'annoyed', d: 1.5 }; return; }
       if (me.clicks.length >= 4) { me.mood.v -= .25; me.pendingSocial = { name: 'annoyed' }; me.clicks.length = 0; return; }
@@ -415,7 +416,7 @@ export function createREI(opt = {}) {
         if (s.name === 'look_at_cursor') me.look.until = me.now + 3;
         go(s.name, { pri: P_SOCIAL, fade: .15, why: 'click', restart: true }); if (s.expr) me.setExpr(s.expr, s.d || 2); me.manualUntil = 0; return; }
     }
-    if (env.mouse && env.mouse.startle && cooled('startle', 25) && me.cur.name !== 'sleep' && !curS.dur && set('mouse') !== false) {
+    if (env.mouse && env.mouse.startle && !env.playing && cooled('startle', 25) && me.cur.name !== 'sleep' && !curS.dur && set('mouse') !== false) {
       cool('startle'); go('surprised', { pri: P_SOCIAL, fade: .12, why: 'cursor rushed past' }); return; }
     // ---- one-shot in progress
     const busy = curS.dur && (me.cur.t < curS.dur || me.fade);
@@ -506,7 +507,7 @@ export function createREI(opt = {}) {
     else {
       const V = me.mood.v, A = me.mood.a, E = me.energy;
       if (E < .18) e = 'tired';
-      else if (V < -.3) e = 'annoyed';
+      else if (V < -.3 && !(s.dance || s.mode === 'music')) e = 'annoyed';
       else if (s.emo === 'excited' || (A > .72 && V > .25 && s.mode === 'music')) e = 'excited';
       else if (s.emo === 'happy' || (V > .38 && (s.mode === 'social' || s.dance))) e = 'happy';
       else if (s.emo === 'focus') e = E < .35 ? 'tired' : 'focus';
