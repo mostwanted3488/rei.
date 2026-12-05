@@ -16,7 +16,7 @@ Right-click REI for her menu and settings.
 
 ## Install
 
-Download the zips from the latest run in **Actions → Build → Artifacts**.
+Download the zip for your system from the latest release: https://github.com/mostwanted3488/rei./releases/latest
 
 | | Windows | macOS |
 |---|---|---|

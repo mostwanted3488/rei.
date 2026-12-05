@@ -5,7 +5,7 @@
 #  - Windows : the standalone app is launched over a fake DAW window; screenshot + click-through probes
 #              (REI drawn with no background, clicks around her reach the window below)
 #  - macOS   : the standalone app is launched; the page must load (no WebGL on GitHub's macOS VMs)
-# Download the plug-ins from the "Artifacts" section at the bottom of a run.
+# Download the plug-ins from the Releases page (one plain zip per format, no zip inside a zip).
 name: Build
 
 on:
@@ -235,3 +235,32 @@ jobs:
         with:
           name: rei-${{ matrix.label }}
           path: ${{ matrix.wd }}/dist/
+          retention-days: 3   # internal: the release job below publishes these zips
+
+  release:
+    # every green build on main becomes a release: one plain zip per format
+    needs: [test-linux, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rei-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          cat > notes.md <<'EOF'
+          **Windows** - `rei-Windows-VST3.zip`: unzip, put `rei.vst3` in `C:\Program Files\Common Files\VST3\`
+          **macOS** - `rei-macOS-VST3.zip`: unzip, put `rei.vst3` in `~/Library/Audio/Plug-Ins/VST3/` (AU: `rei-macOS-AU.zip` -> `~/Library/Audio/Plug-Ins/Components/`)
+
+          Close your DAW before replacing an older version, then rescan.
+          EOF
+          gh release create "v0.1.${{ github.run_number }}" dist/*.zip \
+            -R "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "rei. v0.1.${{ github.run_number }}" --notes-file notes.md --latest
