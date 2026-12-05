@@ -2,8 +2,8 @@
 
 A 3D DAW pet by **BUYORBEALOSER**. REI lives **on top of your DAW**, like a PNG: no window,
 no background, just her. Drag her anywhere and drop her. She listens to the track the plug-in
-is on: she dances when the music plays, covers her ears when the signal clips, falls asleep in
-silence and follows your mouse. Clicks around her go to the DAW as usual.
+is on: she dances when the music plays, falls asleep in silence and follows your mouse. She never
+gets angry by herself (the angry animations are only in the animation menu). Clicks around her go to the DAW as usual.
 
 The plug-in window is a small panel: *Always on top*, *Bring REI to this screen*, and
 *Show REI in this window* (the old in-window mode). Closing it keeps REI on screen.

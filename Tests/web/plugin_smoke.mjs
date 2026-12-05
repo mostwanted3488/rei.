@@ -112,7 +112,7 @@ ok('host transport playing → dances', [...seen].some(s => /^dance_|headbang/.t
 ok('BPM shown from host', String($('#iBpm').value) === '140', $('#iBpm').value);
 ok('beat follows host ppq', Math.abs(D.A.bpm - 140) < .01);
 seen.clear(); for (let i = 0; i < 12; i++) { H.clip = 40; prun(.125, 'clip'); seen.add(D.out.state); } H.clip = 0; for (let i = 0; i < 8; i++) { prun(.25, 'clip2'); seen.add(D.out.state); }
-ok('host clipping → REI covers her ears', seen.has('cover_ears'), [...seen].join(', '));
+ok('host clipping → she keeps dancing (no anger by default)', !seen.has('cover_ears') && !seen.has('annoyed'), [...seen].join(', '));
 H.playing = false; prun(3, 'stop'); ok('host stop', !errors.length, D.out.state);
 fire(document, 'contextmenu', { clientX: 300, clientY: 300 }); const menu = $('#menu');
 ok('menu has no Transport entry in the plug-in', !/Transport/.test(menu.innerHTML));

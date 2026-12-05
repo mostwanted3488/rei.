@@ -35,6 +35,7 @@ jobs:
       - name: Page tests (browser mode + plug-in mode, real page script with stubs)
         run: |
           node Tests/web/music_mouse.mjs calm && node Tests/web/music_mouse.mjs shy && node Tests/web/music_mouse.mjs hyper
+          node Tests/web/no_anger.mjs calm && node Tests/web/no_anger.mjs shy && node Tests/web/no_anger.mjs hyper
           node Tests/web/page_smoke.mjs 2>/dev/null
           node Tests/web/plugin_smoke.mjs 2>/dev/null
           REI_SEARCH='?overlay=1&key=010002' node Tests/web/plugin_smoke.mjs 2>/dev/null

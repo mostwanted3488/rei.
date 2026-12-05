@@ -95,7 +95,7 @@ $('#bPlay').onclick(); seen.clear(); track(40, 'music');
 ok('play: dances while music plays', [...seen].some(s => /^dance_|headbang/.test(s)), [...seen].join(', '));
 ok('face cell changes (offset set)', D.faceTex && Number.isFinite(D.faceTex.offset.x));
 seen.clear(); globalThis.__clip = true; for (let i = 0; i < 12; i++) { run(.125, 'clip'); seen.add(D.out.state); } globalThis.__clip = false; for (let i = 0; i < 8; i++) { run(.25, 'clip2'); seen.add(D.out.state); }
-ok('digital clipping → REI covers her ears', seen.has('cover_ears'), [...seen].join(', '));
+ok('digital clipping → she keeps dancing (no anger by default)', !seen.has('cover_ears') && !seen.has('annoyed'), [...seen].join(', '));
 $('#bClip').onclick(); run(2, 'clipbtn'); ok('CLIP TEST button runs', !errors.length);
 $('#bStop').onclick(); run(3, 'stop'); ok('stop', !errors.length, D.out.state);
 // 3. mouse: hover/startle, click on REI, click elsewhere (click-to-move), drag & drop

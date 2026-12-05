@@ -300,8 +300,7 @@ export function createREI(opt = {}) {
     if (type === 'click') {
       if (me.playingNow && me.cur.name !== 'sleep') { me.mood.v = clamp(me.mood.v + .04, -1, 1); me.setExpr('happy', 1.2); return; }   // dancing: the mouse never interrupts her
       me.clicks = me.clicks.filter(t => me.now - t < 4); me.clicks.push(me.now);
-      if (me.cur.name === 'sleep') { me.mood.v -= .12; me.mood.a += .2; me.pendingSocial = { name: 'wake_up', expr: 'annoyed', d: 1.5 }; return; }
-      if (me.clicks.length >= 4) { me.mood.v -= .25; me.pendingSocial = { name: 'annoyed' }; me.clicks.length = 0; return; }
+      if (me.cur.name === 'sleep') { me.mood.v -= .12; me.mood.a += .2; me.pendingSocial = { name: 'wake_up', expr: 'tired', d: 1.5 }; return; }
       me.mood.v += .06 * P.social; me.mood.a += .1;
       const happy = me.mood.v > .15 && me.energy > .3;
       const opts = set('personality') === 'shy' ? [['surprised', 1], ['look_at_cursor', 1]]
@@ -381,7 +380,7 @@ export function createREI(opt = {}) {
       ['wave', cooled('wave', 40) && near && me.mood.v > 0 ? .5 * P.social : 0],
       ['jump', cooled('jump', 30) && me.mood.a > .55 && E > .55 ? .25 * P.social : 0],
       ['put_on_headphones', me.hpK < .5 && cooled('hp', 150) && E > .4 ? .08 : 0],
-      ['annoyed', me.mood.v < -.15 && cooled('annoyed', 30) ? .6 : (cooled('annoyed', 240) ? .03 : 0)],   // grumpy moments (after clipping, long drags…)      // hums to herself with the headphones on for a while
+      // hums to herself with the headphones on for a while
     ].filter(([n]) => n.startsWith('idle') || !recentlyUsed(n, 1));
     const n = pickW(wl);
     if (n === 'put_on_headphones') cool('hp');
@@ -406,7 +405,6 @@ export function createREI(opt = {}) {
     const wasHeld = me.wasDragging || me.wasAirborne; me.wasDragging = !!env.dragging; me.wasAirborne = !!env.airborne;
     if (wasHeld && (me.cur.name === 'falling' || me.cur.name === 'dragged')) { go('landing', { pri: P_REFLEX, why: 'landed' }); me.event('landed'); return; }
     for (const ev of sense.events) {
-      if (ev === 'clip' && me.cur.name !== 'sleep' && cooled('cover_ears', 8)) { cool('cover_ears'); me.mood.v -= .3; go('cover_ears', { pri: P_REFLEX, fade: .15, why: 'clipping' }); return; }
       if (ev === 'drop') G_dropNow = true;
     }
     // ---- social layer
@@ -502,12 +500,11 @@ export function createREI(opt = {}) {
     let e;
     const strong = { sleep: 1, surprised: 1, annoyed: 1, yawn: 1 };
     if (F.override && me.now < F.until) e = F.override;
-    else if (me.cur.name === 'dragged' && me.dragT > 3) e = 'annoyed';
+    else if (me.cur.name === 'dragged' && me.dragT > 3) e = 'surprised';
     else if (strong[s.emo] && !(me.cur.name === 'surprised' && me.cur.t > 1)) e = s.emo;
     else {
       const V = me.mood.v, A = me.mood.a, E = me.energy;
       if (E < .18) e = 'tired';
-      else if (V < -.3 && !(s.dance || s.mode === 'music')) e = 'annoyed';
       else if (s.emo === 'excited' || (A > .72 && V > .25 && s.mode === 'music')) e = 'excited';
       else if (s.emo === 'happy' || (V > .38 && (s.mode === 'social' || s.dance))) e = 'happy';
       else if (s.emo === 'focus') e = E < .35 ? 'tired' : 'focus';
